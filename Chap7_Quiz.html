@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classroom Escape Challenge</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1e1e2f;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .quiz-container {
+            background: #2a2a40;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 500px;
+            width: 100%;
+        }
+        h2 { color: #00ffcc; margin-top: 0; }
+        .progress { font-size: 0.9rem; color: #aaa; margin-bottom: 20px; }
+        .question { font-size: 1.2rem; margin-bottom: 20px; min-height: 60px; }
+        input[type="text"] {
+            width: 80%;
+            padding: 12px;
+            border: 2px solid #444;
+            border-radius: 6px;
+            background: #1e1e2f;
+            color: white;
+            font-size: 1rem;
+            text-align: center;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus { border-color: #00ffcc; }
+        input[type="text"]:disabled { background: #151522; color: #666; cursor: not-allowed; }
+        button {
+            margin-top: 15px;
+            padding: 12px 25px;
+            background: #00ffcc;
+            color: #1e1e2f;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover { background: #00ccaa; }
+        button:disabled { background: #444; color: #888; cursor: not-allowed; }
+        .feedback { margin-top: 15px; font-weight: bold; min-height: 24px; }
+        .error { color: #ff5555; }
+        .success { color: #55ff55; }
+        .hidden { display: none; }
+        .score-display { font-size: 2rem; color: #00ffcc; font-weight: bold; margin: 15px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="name-box" class="quiz-container">
+        <h2>Welcome Challenger!</h2>
+        <p>Enter your full name to begin the escape room:</p>
+        <input type="text" id="student-name-input" placeholder="Your Name" autocomplete="off">
+        <br>
+        <button id="start-btn" onclick="startQuiz()">Start Game</button>
+        <div class="feedback" id="name-feedback"></div>
+    </div>
+
+    <div id="quiz-box" class="quiz-container hidden">
+        <h2>🔒 Challenge Locked</h2>
+        <div class="progress" id="progress-text">Question 1 of 7</div>
+        <div class="question" id="question-text">Loading...</div>
+        <input type="text" id="answer-input" placeholder="Type final answer..." autocomplete="off">
+        <br>
+        <button id="submit-btn" onclick="checkAnswer()">Submit Code</button>
+        <div class="feedback" id="feedback-text"></div>
+    </div>
+
+    <div id="reward-box" class="quiz-container hidden">
+        <h2>🎉 ESCAPED! 🎉</h2>
+        <div style="background: #1e1e2f; padding: 20px; border-radius: 8px; border: 2px dashed #00ffcc;">
+            <h3>🏆 Challenge Complete!</h3>
+            <p>Your Final Score:</p>
+            <div class="score-display" id="final-score-text">0 / 7</div>
+            <p id="saving-text">✍️ Saving your details to Teacher's Leaderboard...</p>
+            <p>Your reward: No homework tonight!</p>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURATION: Customize your 7 questions and answers here
+        const quizData = [
+            { question: "Question 1: What is the capital of France?", answer: "paris" },
+            { question: "Question 2: Solve for x: 2x = 10", answer: "5" },
+            { question: "Question 3: Sample Question 3", answer: "ans3" },
+            { question: "Question 4: Sample Question 4", answer: "ans4" },
+            { question: "Question 5: Sample Question 5", answer: "ans5" },
+            { question: "Question 6: Sample Question 6", answer: "ans6" },
+            { question: "Question 7: Sample Question 7", answer: "ans7" }
+        ];
+
+        // Your exact Google Web App URL
+        const googleScriptUrl = "https://script.google.com/macros/s/AKfycbya3SsPjvcQvAWHQAXa7-IugIOD0-APRortnI1mgHTFybD92lBGlH7v1hJzIAMIbPM1/exec";
+
+        let studentName = "";
+        let currentQuestionIndex = 0;
+        let questionScores = [1, 1, 1, 1, 1, 1, 1]; 
+        let currentAttempts = 0; 
+
+        function startQuiz() {
+            studentName = document.getElementById("student-name-input").value.trim();
+            if (studentName === "") {
+                document.getElementById("name-feedback").className = "feedback error";
+                document.getElementById("name-feedback").innerText = "Please enter your name first.";
+                return;
+            }
+            document.getElementById("name-box").classList.add("hidden");
+            document.getElementById("quiz-box").classList.remove("hidden");
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (currentQuestionIndex < quizData.length) {
+                document.getElementById("progress-text").innerText = `Question ${currentQuestionIndex + 1} of ${quizData.length}`;
+                document.getElementById("question-text").innerText = quizData[currentQuestionIndex].question;
+                
+                const answerInput = document.getElementById("answer-input");
+                answerInput.value = "";
+                answerInput.disabled = false;
+                document.getElementById("submit-btn").disabled = false;
+                
+                document.getElementById("feedback-text").innerText = "";
+                currentAttempts = 0; 
+            } else {
+                handleWin();
+            }
+        }
+
+        function checkAnswer() {
+            const answerInput = document.getElementById("answer-input");
+            const submitBtn = document.getElementById("submit-btn");
+            const userInput = answerInput.value.trim().toLowerCase();
+            const correctAnswer = quizData[currentQuestionIndex].answer.toLowerCase();
+            const feedback = document.getElementById("feedback-text");
+
+            currentAttempts++;
+
+            if (userInput === correctAnswer) {
+                answerInput.disabled = true;
+                submitBtn.disabled = true;
+                feedback.className = "feedback success";
+                feedback.innerText = "✅ Correct! Moving on...";
+                currentQuestionIndex++;
+                setTimeout(loadQuestion, 1500);
+            } else {
+                if (currentAttempts >= 3) {
+                    answerInput.disabled = true; 
+                    submitBtn.disabled = true;
+                    
+                    feedback.className = "feedback error";
+                    feedback.innerText = `❌ Out of tries! The code was: "${quizData[currentQuestionIndex].answer}". Skipping...`;
+                    
+                    questionScores[currentQuestionIndex] = 0; 
+                    currentQuestionIndex++;
+                    
+                    setTimeout(loadQuestion, 3000); 
+                } else {
+                    feedback.className = "feedback error";
+                    feedback.innerText = `❌ Incorrect code. (${3 - currentAttempts} tries left)`;
+                }
+            }
+        }
+
+        function handleWin() {
+            document.getElementById("quiz-box").classList.add("hidden");
+            document.getElementById("reward-box").classList.remove("hidden");
+
+            // Calculate final total score by counting up all the 1s
+            const totalPoints = questionScores.reduce((sum, score) => sum + score, 0);
+            
+            // Show the score to the student on the UI
+            document.getElementById("final-score-text").innerText = `${totalPoints} / ${quizData.length}`;
+
+            // Add the final total score to the end of the score package array
+            let finalScoresPayload = [...questionScores];
+            finalScoresPayload.push(`${totalPoints}/${quizData.length}`);
+
+            // Post dataset to Google sheets
+            fetch(googleScriptUrl, {
+                method: "POST",
+                mode: "no-cors", 
+                cache: "no-cache",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ 
+                    studentName: studentName,
+                    scores: finalScoresPayload
+                })
+            }).then(() => {
+                document.getElementById("saving-text").innerText = "✅ Name and scores successfully logged to Leaderboard!";
+            }).catch(err => {
+                document.getElementById("saving-text").innerText = "⚠️ Error saving name, show this screen to teacher.";
+            });
+        }
+
+        document.getElementById("answer-input").addEventListener("keyup", function(event) {
+            if (event.key === "Enter" && !document.getElementById("answer-input").disabled) { 
+                checkAnswer(); 
+            }
+        });
+    </script>
+</body>
+</html>
